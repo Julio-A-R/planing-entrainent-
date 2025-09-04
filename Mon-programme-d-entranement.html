@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plan d'Entraînement Interactif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: L'application est conçue comme un tableau de bord quotidien. L'utilisateur sélectionne un jour via une barre de navigation claire, et le contenu principal affiche uniquement les exercices de ce jour. Cette structure est centrée sur la tâche principale de l'utilisateur : "Quel est mon entraînement aujourd'hui ?". L'interactivité est ajoutée avec des cases à cocher pour suivre les séries, ce qui gamifie la progression. Un graphique récapitulatif offre une vue d'ensemble de l'équilibre du programme, ajoutant une dimension analytique. Cette approche est plus intuitive qu'une longue liste à faire défiler, rendant l'information digeste et actionnable. -->
+    <!-- Visualization & Content Choices: Info: Programme quotidien -> Goal: Informer -> Presentation: Cartes d'exercices claires -> Interaction: Cases à cocher pour les séries -> Justification: Facilite le suivi en temps réel. | Info: Équilibre hebdomadaire -> Goal: Analyser -> Viz: Graphique en Donut (Chart.js) -> Interaction: Survol pour voir les détails -> Justification: Fournit un aperçu visuel rapide de la répartition de l'effort, ce qui est difficile à voir dans un tableau. Toutes les visualisations sont faites avec HTML/CSS/Canvas pour éviter le SVG/Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f8f7f4;
+        color: #4a4a4a;
+      }
+      .nav-btn {
+        transition: all 0.3s ease;
+      }
+      .nav-btn.active {
+        background-color: #a3b18a;
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .nav-btn:not(.active):hover {
+        background-color: #dad7cd;
+      }
+      .exercise-card {
+        background-color: #ffffff;
+        border-left: 5px solid #a3b18a;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .exercise-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05),
+          0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      }
+      .checkbox-container input {
+        display: none;
+      }
+      .checkbox-container label {
+        cursor: pointer;
+        position: relative;
+        padding-left: 1.5rem;
+        color: #555;
+        transition: color 0.3s;
+      }
+      .checkbox-container input:checked + label {
+        color: #a3b18a;
+        font-weight: 600;
+      }
+      .checkbox-container label::before {
+        content: "◻︎";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #dad7cd;
+        font-size: 1.25rem;
+      }
+      .checkbox-container input:checked + label::before {
+        content: "✅";
+        color: #a3b18a;
+      }
+      .chart-container {
+        position: relative;
+        margin: auto;
+        height: 300px;
+        width: 100%;
+        max-width: 400px;
+      }
+      @media (min-width: 768px) {
+        .chart-container {
+          height: 350px;
+          max-width: 450px;
+        }
+      }
+    </style>
+  </head>
+  <body class="antialiased">
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+      <header class="text-center mb-8">
+        <h1 class="text-4xl md:text-5xl font-bold text-gray-800 mb-2">
+          Votre Programme d'Entraînement
+        </h1>
+        <p class="text-lg text-gray-600">
+          Perte de gras & taille fine à la maison
+        </p>
+      </header>
+
+      <nav class="flex flex-wrap justify-center gap-2 mb-8" id="day-nav">
+        <button
+          data-day="lundi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Lundi
+        </button>
+        <button
+          data-day="mardi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Mardi
+        </button>
+        <button
+          data-day="mercredi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Mercredi
+        </button>
+        <button
+          data-day="jeudi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Jeudi
+        </button>
+        <button
+          data-day="vendredi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Vendredi
+        </button>
+        <button
+          data-day="samedi"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Samedi
+        </button>
+        <button
+          data-day="dimanche"
+          class="nav-btn px-4 py-2 rounded-md text-sm md:text-base font-medium"
+        >
+          Dimanche
+        </button>
+      </nav>
+
+      <main id="workout-content">
+        <div id="lundi-content" class="workout-day space-y-4">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 1 – Lundi : Full Body + Cardio
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Jumping Jacks (sauts étoiles)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Bras et jambes ouverts puis fermés rapidement. Cardio général.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>40 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>6-7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="lundi-ex1-set1" /><label
+                for="lundi-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="lundi-ex1-set2" /><label
+                for="lundi-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="lundi-ex1-set3" /><label
+                for="lundi-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Pompes (push-ups)</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Bras sous les épaules, descendre poitrine proche du sol, remonter.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10-12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="lundi-ex2-set1" /><label
+                for="lundi-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="lundi-ex2-set2" /><label
+                for="lundi-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="lundi-ex2-set3" /><label
+                for="lundi-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Squats poids du corps
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Pieds écartés à largeur des épaules, descendre comme pour
+              s’asseoir, remonter.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>4</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7-8</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="lundi-ex3-set1" /><label
+                for="lundi-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="lundi-ex3-set2" /><label
+                for="lundi-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="lundi-ex3-set3" /><label
+                for="lundi-ex3-set3"
+                >Série 3</label
+              >
+              <input type="checkbox" id="lundi-ex3-set4" /><label
+                for="lundi-ex3-set4"
+                >Série 4</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Développé épaules avec haltères
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Haltères à hauteur d’épaules, pousser au-dessus de la tête,
+              redescendre.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10-12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="lundi-ex4-set1" /><label
+                for="lundi-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="lundi-ex4-set2" /><label
+                for="lundi-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="lundi-ex4-set3" /><label
+                for="lundi-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Planche avec rotation des hanches
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En position planche sur les avant-bras, toucher doucement le sol
+              avec chaque hanche.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>30-45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="lundi-ex5-set1" /><label
+                for="lundi-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="lundi-ex5-set2" /><label
+                for="lundi-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="lundi-ex5-set3" /><label
+                for="lundi-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="mardi-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 2 – Mardi : Core & Haut du corps
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Mountain Climbers (grimpeur)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En position planche, ramener un genou vers la poitrine rapidement,
+              alterner.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>30-40 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>6</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex1-set1" /><label
+                for="mardi-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex1-set2" /><label
+                for="mardi-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="mardi-ex1-set3" /><label
+                for="mardi-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Rowing haltères (penché)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Buste penché, haltères tirés vers la poitrine, coudes près du
+              corps.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex2-set1" /><label
+                for="mardi-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex2-set2" /><label
+                for="mardi-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="mardi-ex2-set3" /><label
+                for="mardi-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Élévations latérales
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Bras légèrement pliés, lever les haltères sur les côtés à hauteur
+              d’épaules.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex3-set1" /><label
+                for="mardi-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex3-set2" /><label
+                for="mardi-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="mardi-ex3-set3" /><label
+                for="mardi-ex3-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Relevés de jambes (abdos)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Allongé sur le dos, lever les jambes droites puis redescendre
+              doucement.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex4-set1" /><label
+                for="mardi-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex4-set2" /><label
+                for="mardi-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="mardi-ex4-set3" /><label
+                for="mardi-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Planche latérale (Side Plank)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Coudes sous l’épaule, corps aligné, tenir la position.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>25-30 sec / côté</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex5-set1" /><label
+                for="mardi-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex5-set2" /><label
+                for="mardi-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="mardi-ex5-set3" /><label
+                for="mardi-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Russian Twists (torsion russe)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Assis, genoux pliés, pencher légèrement en arrière, tourner le
+              buste avec haltère à droite/gauche.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>2</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>20</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="mardi-ex6-set1" /><label
+                for="mardi-ex6-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="mardi-ex6-set2" /><label
+                for="mardi-ex6-set2"
+                >Série 2</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="mercredi-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 3 – Mercredi : Bas du corps + Cardio
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              High Knees (montée de genoux rapide)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Course sur place, genoux hauts, rythme rapide.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>6</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="merc-ex1-set1" /><label
+                for="merc-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="merc-ex1-set2" /><label
+                for="merc-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="merc-ex1-set3" /><label
+                for="merc-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Fentes avant avec haltères
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Un pied devant, descendre genou arrière presque au sol, remonter.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10 / jambe</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="merc-ex2-set1" /><label
+                for="merc-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="merc-ex2-set2" /><label
+                for="merc-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="merc-ex2-set3" /><label
+                for="merc-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Pont fessier (Glute Bridge)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Allongé, pieds au sol, pousser les hanches vers le plafond.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="merc-ex3-set1" /><label
+                for="merc-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="merc-ex3-set2" /><label
+                for="merc-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="merc-ex3-set3" /><label
+                for="merc-ex3-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Squat pulse (micro-squat)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Descendre mi-squat, faire de petits mouvements répétés.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>20-25</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="merc-ex4-set1" /><label
+                for="merc-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="merc-ex4-set2" /><label
+                for="merc-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="merc-ex4-set3" /><label
+                for="merc-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Planche avec tapotement d’épaule
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En planche, toucher l’épaule opposée avec la main, alterner.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="merc-ex5-set1" /><label
+                for="merc-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="merc-ex5-set2" /><label
+                for="merc-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="merc-ex5-set3" /><label
+                for="merc-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="jeudi-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 4 – Jeudi : Full Body + Core
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Burpees (simplifiés si besoin)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Debout → squat → planche → saut
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>8-10</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex1-set1" /><label
+                for="jeudi-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex1-set2" /><label
+                for="jeudi-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="jeudi-ex1-set3" /><label
+                for="jeudi-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Pompes avec tapotement d’épaule
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Faites une pompe, puis touchez votre épaule opposée.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>8-12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex2-set1" /><label
+                for="jeudi-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex2-set2" /><label
+                for="jeudi-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="jeudi-ex2-set3" /><label
+                for="jeudi-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Curl biceps avec haltères
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Tenez-vous droit et levez les haltères en pliant les coudes.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex3-set1" /><label
+                for="jeudi-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex3-set2" /><label
+                for="jeudi-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="jeudi-ex3-set3" /><label
+                for="jeudi-ex3-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Crunch vélo (abdos)</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Allongé, ramenez le genou et le coude opposé l'un vers l'autre.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>20-25</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex4-set1" /><label
+                for="jeudi-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex4-set2" /><label
+                for="jeudi-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="jeudi-ex4-set3" /><label
+                for="jeudi-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Planche classique</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Tenez la position de planche sur vos avant-bras.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>40 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>6</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex5-set1" /><label
+                for="jeudi-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex5-set2" /><label
+                for="jeudi-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="jeudi-ex5-set3" /><label
+                for="jeudi-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Planche latérale avec dips de hanche
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En planche latérale, baissez et levez la hanche.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>2</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10 reps/côté</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="jeudi-ex6-set1" /><label
+                for="jeudi-ex6-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="jeudi-ex6-set2" /><label
+                for="jeudi-ex6-set2"
+                >Série 2</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="vendredi-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 5 – Vendredi : Cardio & Conditioning
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Corde à sauter / Jumping Jacks
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Choix entre corde à sauter ou sauts étoiles rapides.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>40-60 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="vend-ex1-set1" /><label
+                for="vend-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="vend-ex1-set2" /><label
+                for="vend-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="vend-ex1-set3" /><label
+                for="vend-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Squat + Développé haltères (Thrusters)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Combine un squat avec un développé des épaules en un seul
+              mouvement.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="vend-ex2-set1" /><label
+                for="vend-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="vend-ex2-set2" /><label
+                for="vend-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="vend-ex2-set3" /><label
+                for="vend-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Pompes</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Bras sous les épaules, descendre poitrine proche du sol, remonter.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10-12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="vend-ex3-set1" /><label
+                for="vend-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="vend-ex3-set2" /><label
+                for="vend-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="vend-ex3-set3" /><label
+                for="vend-ex3-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Mountain Climbers</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En position planche, ramener un genou vers la poitrine rapidement,
+              alterner.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>6</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="vend-ex4-set1" /><label
+                for="vend-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="vend-ex4-set2" /><label
+                for="vend-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="vend-ex4-set3" /><label
+                for="vend-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Planche latérale avec dips de hanche
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              En planche latérale, baissez et levez la hanche.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10 reps / côté</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="vend-ex5-set1" /><label
+                for="vend-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="vend-ex5-set2" /><label
+                for="vend-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="vend-ex5-set3" /><label
+                for="vend-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="samedi-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 6 – Samedi : Bas du corps + Abdos
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Jump Squats</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Squat suivi d'un saut explosif. Bas du corps + cardio.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10-12</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="sam-ex1-set1" /><label
+                for="sam-ex1-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="sam-ex1-set2" /><label
+                for="sam-ex1-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="sam-ex1-set3" /><label
+                for="sam-ex1-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Soulevé de terre avec haltères
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Jambes légèrement pliées, baissez-vous pour ramasser les haltères
+              au sol, dos droit.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="sam-ex2-set1" /><label
+                for="sam-ex2-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="sam-ex2-set2" /><label
+                for="sam-ex2-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="sam-ex2-set3" /><label
+                for="sam-ex2-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Step-ups (sur chaise/banquette)
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Montez sur une chaise ou une banquette avec une jambe, puis
+              l'autre.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>10 reps/jambe</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>45 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="sam-ex3-set1" /><label
+                for="sam-ex3-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="sam-ex3-set2" /><label
+                for="sam-ex3-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="sam-ex3-set3" /><label
+                for="sam-ex3-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Russian Twists</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Assis, tournez le buste avec un poids pour travailler les
+              obliques.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>20</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="sam-ex4-set1" /><label
+                for="sam-ex4-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="sam-ex4-set2" /><label
+                for="sam-ex4-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="sam-ex4-set3" /><label
+                for="sam-ex4-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">Relevés de jambes</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Allongé, levez les jambes droites pour cibler le bas des abdos.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>3</p>
+              </div>
+              <div>
+                <p class="font-semibold">Reps</p>
+                <p>12-15</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>30 sec</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>7</p>
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 justify-center checkbox-container">
+              <input type="checkbox" id="sam-ex5-set1" /><label
+                for="sam-ex5-set1"
+                >Série 1</label
+              >
+              <input type="checkbox" id="sam-ex5-set2" /><label
+                for="sam-ex5-set2"
+                >Série 2</label
+              >
+              <input type="checkbox" id="sam-ex5-set3" /><label
+                for="sam-ex5-set3"
+                >Série 3</label
+              >
+            </div>
+          </div>
+        </div>
+
+        <div id="dimanche-content" class="workout-day space-y-4 hidden">
+          <h2 class="text-2xl font-semibold mb-4 text-center">
+            Jour 7 – Dimanche : Récupération active
+          </h2>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Marche rapide / footing / vélo
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Séance de récupération active pour favoriser la réparation
+              musculaire.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>1</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>20-30 min</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>-</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>4-5</p>
+              </div>
+            </div>
+          </div>
+          <div class="exercise-card rounded-lg shadow-md p-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              Étirements + mobilité
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              Étirements pour la relaxation et la prévention des blessures.
+            </p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-center">
+              <div>
+                <p class="font-semibold">Séries</p>
+                <p>1</p>
+              </div>
+              <div>
+                <p class="font-semibold">Temps</p>
+                <p>10-15 min</p>
+              </div>
+              <div>
+                <p class="font-semibold">Repos</p>
+                <p>-</p>
+              </div>
+              <div>
+                <p class="font-semibold">RPE</p>
+                <p>-</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <section class="mt-12 p-6 bg-white rounded-lg shadow-md">
+        <h2 class="text-2xl font-bold text-gray-800 text-center mb-4">
+          Conseils Généraux
+        </h2>
+        <ul
+          class="list-disc list-inside space-y-2 text-gray-700 mx-auto max-w-2xl"
+        >
+          <li>
+            <strong class="font-semibold">Repos entre séries :</strong> 30-45
+            secondes pour le cardio et les abdos, 45-60 secondes pour les
+            exercices de force.
+          </li>
+          <li>
+            <strong class="font-semibold">RPE :</strong> 6-7 pour la plupart des
+            exercices. Visez 7-8 sur les squats, pompes et burpees pour
+            progresser.
+          </li>
+          <li>
+            <strong class="font-semibold">Alimentation :</strong> Visez un léger
+            déficit calorique, avec un apport suffisant en protéines, légumes et
+            glucides le matin et le midi.
+          </li>
+          <li>
+            <strong class="font-semibold">Hydratation :</strong> Buvez au moins
+            2 litres d'eau par jour.
+          </li>
+        </ul>
+      </section>
+
+      <section class="mt-12">
+        <h2 class="text-2xl font-bold text-gray-800 text-center mb-4">
+          Répartition Hebdomadaire
+        </h2>
+        <p class="text-center text-gray-600 max-w-2xl mx-auto mb-6">
+          Ce graphique illustre la répartition des exercices par groupe
+          musculaire principal tout au long de la semaine. Il vous aide à
+          visualiser l'équilibre de votre programme d'entraînement et à
+          comprendre quelles zones sont les plus sollicitées. Survolez une
+          section pour voir le nombre exact d'exercices.
+        </p>
+        <div class="chart-container">
+          <canvas id="muscleGroupChart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        const navButtons = document.querySelectorAll(".nav-btn");
+        const workoutDays = document.querySelectorAll(".workout-day");
+
+        function showDay(day) {
+          workoutDays.forEach((content) => {
+            content.classList.add("hidden");
+          });
+
+          const activeContent = document.getElementById(day + "-content");
+          if (activeContent) {
+            activeContent.classList.remove("hidden");
+          }
+
+          navButtons.forEach((btn) => {
+            btn.classList.remove("active");
+          });
+
+          const activeButton = document.querySelector(
+            `.nav-btn[data-day="${day}"]`
+          );
+          if (activeButton) {
+            activeButton.classList.add("active");
+          }
+        }
+
+        navButtons.forEach((button) => {
+          button.addEventListener("click", () => {
+            const day = button.dataset.day;
+            showDay(day);
+          });
+        });
+
+        const dayMap = [
+          "dimanche",
+          "lundi",
+          "mardi",
+          "mercredi",
+          "jeudi",
+          "vendredi",
+          "samedi",
+        ];
+        const today = new Date().getDay();
+        const currentDay = dayMap[today];
+        showDay(currentDay);
+
+        const ctx = document
+          .getElementById("muscleGroupChart")
+          .getContext("2d");
+        const muscleGroupChart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: [
+              "Core",
+              "Haut du corps",
+              "Bas du corps",
+              "Cardio / Full Body",
+            ],
+            datasets: [
+              {
+                label: "Nombre d'exercices",
+                data: [13, 7, 7, 8],
+                backgroundColor: ["#a3b18a", "#588157", "#dad7cd", "#3a5a40"],
+                borderColor: "#f8f7f4",
+                borderWidth: 4,
+                hoverOffset: 10,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: {
+                  padding: 20,
+                  font: {
+                    size: 14,
+                  },
+                },
+              },
+              tooltip: {
+                backgroundColor: "#4a4a4a",
+                titleFont: {
+                  size: 16,
+                  weight: "bold",
+                },
+                bodyFont: {
+                  size: 14,
+                },
+                padding: 12,
+                cornerRadius: 6,
+              },
+            },
+          },
+        });
+      });
+    </script>
+  </body>
+</html>
